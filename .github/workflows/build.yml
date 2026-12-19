@@ -1,0 +1,43 @@
+name: Build GhostLock trigger (aarch64)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main, master ]
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Android NDK 27
+        id: setup-ndk
+        uses: nttld/setup-ndk@v1
+        with:
+          ndk-version: r27c
+          add-to-path: false
+
+      - name: Show toolchain
+        run: ${{ steps.setup-ndk.outputs.ndk-path }}/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android26-clang --version
+
+      - name: Configure
+        env:
+          ANDROID_NDK_HOME: ${{ steps.setup-ndk.outputs.ndk-path }}
+        run: cmake -S . -B build -G Ninja
+
+      - name: Build
+        run: cmake --build build
+
+      - name: Verify artifact
+        run: |
+          file build/trigger
+          sha256sum build/trigger
+          echo "Expected aarch64 ELF executable"
+
+      - name: Upload trigger binary
+        uses: actions/upload-artifact@v4
+        with:
+          name: trigger-aarch64
+          path: build/trigger
+          if-no-files-found: error
