@@ -25,7 +25,7 @@ jobs:
           NDK: ${{ steps.setup-ndk.outputs.ndk-path }}
         run: |
           CC="$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android26-clang"
-          "$CC" -O2 -static -Wall -o uar_transition_probe uar_transition_probe.c
+          "$CC" -O2 -Wall -Wl,-z,max-page-size=65536 -o uar_transition_probe uar_transition_probe.c
 
       - name: Verify artifact
         run: |
