@@ -1,0 +1,41 @@
+name: Build UAR probe (aarch64)
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Fetch source
+        run: |
+          curl -fsSL -o uar_transition_probe.c \
+            https://raw.githubusercontent.com/GetLogBy/ghostlock-trigger-build/main/uar_transition_probe.c
+          wc -c uar_transition_probe.c
+
+      - name: Install Android NDK 27
+        id: setup-ndk
+        uses: nttld/setup-ndk@v1
+        with:
+          ndk-version: r27c
+          add-to-path: false
+
+      - name: Compile aarch64 probe
+        env:
+          NDK: ${{ steps.setup-ndk.outputs.ndk-path }}
+        run: |
+          CC="$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android26-clang"
+          "$CC" -O2 -static -Wall -o uar_transition_probe uar_transition_probe.c
+
+      - name: Verify artifact
+        run: |
+          file uar_transition_probe
+          sha256sum uar_transition_probe
+          file uar_transition_probe | grep -q "ARM aarch64" || { echo "ERROR: not aarch64 ELF"; exit 1; }
+
+      - name: Upload probe binary
+        uses: actions/upload-artifact@v4
+        with:
+          name: uar-probe-aarch64
+          path: uar_transition_probe
+          if-no-files-found: error
