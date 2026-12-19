@@ -3,13 +3,20 @@ name: Build GhostLock trigger (aarch64)
 on:
   workflow_dispatch:
   push:
-    branches: [ main, master ]
+    branches: [ main ]
 
 jobs:
   build:
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      # This repo uses SHA-256 object format, which actions/checkout cannot fetch.
+      # Fetch the source directly over HTTPS instead of checking out the repo.
+      - name: Fetch source
+        run: |
+          curl -fsSL -o trigger.c \
+            https://raw.githubusercontent.com/GetLogBy/ghostlock-trigger-build/main/trigger.c
+          wc -c trigger.c
+          head -1 trigger.c
 
       - name: Install Android NDK 27
         id: setup-ndk
@@ -18,26 +25,23 @@ jobs:
           ndk-version: r27c
           add-to-path: false
 
-      - name: Show toolchain
-        run: ${{ steps.setup-ndk.outputs.ndk-path }}/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android26-clang --version
-
-      - name: Configure
+      - name: Compile aarch64 trigger
         env:
-          ANDROID_NDK_HOME: ${{ steps.setup-ndk.outputs.ndk-path }}
-        run: cmake -S . -B build -G Ninja
-
-      - name: Build
-        run: cmake --build build
+          NDK: ${{ steps.setup-ndk.outputs.ndk-path }}
+        run: |
+          CC="$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android26-clang"
+          "$CC" --version
+          "$CC" -O1 -Wall -Wextra -o trigger trigger.c
 
       - name: Verify artifact
         run: |
-          file build/trigger
-          sha256sum build/trigger
-          echo "Expected aarch64 ELF executable"
+          file trigger
+          sha256sum trigger
+          file trigger | grep -q "ARM aarch64" || { echo "ERROR: not aarch64 ELF"; exit 1; }
 
       - name: Upload trigger binary
         uses: actions/upload-artifact@v4
         with:
           name: trigger-aarch64
-          path: build/trigger
+          path: trigger
           if-no-files-found: error
